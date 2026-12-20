@@ -40,6 +40,8 @@ interface Props {
   rep: Repertoire;
   cards: CardMap;
   scheduler: IScheduler;
+  /** The app's clock (the Demo Clock can shift it). */
+  now: () => number;
   /** A position in the repertoire chosen elsewhere (Explore's "Spar from here"). */
   initialPath: readonly RepertoireNode[] | null;
   deck: MistakeDeck;
@@ -50,7 +52,7 @@ interface Props {
 }
 
 export default function SparringView(props: Props) {
-  const { rep, cards, scheduler, initialPath, deck, mistakeCards } = props;
+  const { rep, cards, scheduler, now, initialPath, deck, mistakeCards } = props;
   const sp = useSparring();
   const { state } = sp;
 
@@ -62,12 +64,12 @@ export default function SparringView(props: Props) {
   const [picked, setPicked] = useState<number | null>(null);
   const [saved, setSaved] = useState(false);
 
-  const rows = useMemo(() => buildOutline(rep, cards, scheduler, Date.now()), [rep, cards, scheduler]);
+  const rows = useMemo(() => buildOutline(rep, cards, scheduler, now()), [rep, cards, scheduler, now]);
   const startKey = path.length > 0 ? path[path.length - 1].nextFen : rep.startFen;
   const startBlack = sideToMove(rep.startFen) === 'b';
   const leadText = path.length > 0 ? pathText(path, startBlack) : '';
 
-  const dueCount = dueMistakes(deck, mistakeCards, Date.now(), scheduler).length;
+  const dueCount = dueMistakes(deck, mistakeCards, now(), scheduler).length;
   const deckSize = Object.keys(deck).length;
 
   if (drill) {
@@ -76,6 +78,7 @@ export default function SparringView(props: Props) {
         deck={deck}
         cards={mistakeCards}
         scheduler={scheduler}
+        now={now}
         only={drill.only}
         onGrade={props.onGradeMistake}
         onRemove={props.onRemoveMistake}
@@ -281,7 +284,7 @@ export default function SparringView(props: Props) {
                 counts={review.counts}
                 picked={picked}
                 onPick={setPicked}
-                drillable={mistakesFromReview(review, Date.now())}
+                drillable={mistakesFromReview(review, now())}
                 saved={saved}
                 onSaveAndDrill={(items) => {
                   props.onSaveMistakes(items);

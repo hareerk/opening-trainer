@@ -7,14 +7,16 @@ interface Props {
   rep: Repertoire;
   cards: CardMap;
   scheduler: IScheduler;
+  /** The app's clock (the Demo Clock can shift it). */
+  now: () => number;
   attempts: readonly AttemptRecord[];
   onReset: () => void;
 }
 
 
-export function Dashboard({ rep, cards, scheduler, attempts, onReset }: Props) {
+export function Dashboard({ rep, cards, scheduler, now, attempts, onReset }: Props) {
   const [armed, setArmed] = useState(false);
-  const s = computeStats(rep, cards, attempts, Date.now(), scheduler);
+  const s = computeStats(rep, cards, attempts, now(), scheduler);
   const pct = (n: number) => (s.totalPositions === 0 ? 0 : (n / s.totalPositions) * 100);
   const tiles: { label: string; value: string }[] = [
     { label: 'Positions', value: String(s.totalPositions) },

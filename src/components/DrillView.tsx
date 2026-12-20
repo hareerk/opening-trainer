@@ -9,6 +9,8 @@ interface Props {
   rep: Repertoire;
   cards: CardMap;
   scheduler: IScheduler;
+  /** The app's clock (the Demo Clock can shift it). */
+  now: () => number;
   onGrade: (key: PositionKey, grade: Grade, clean: boolean) => void;
 }
 
@@ -17,9 +19,9 @@ const RED: CSSProperties = { background: 'rgba(229, 83, 75, 0.8)' };
 const HINT: CSSProperties = { boxShadow: 'inset 0 0 0 5px rgba(242, 193, 78, 0.95)' };
 const LAST: CSSProperties = { background: 'rgba(242, 193, 78, 0.3)' };
 
-export function DrillView({ rep, cards, scheduler, onGrade }: Props) {
-  const d = useDrill(rep, cards, scheduler, onGrade);
-  const dueCount = dueKeys(rep, cards, Date.now(), scheduler).length;
+export function DrillView({ rep, cards, scheduler, now, onGrade }: Props) {
+  const d = useDrill(rep, cards, scheduler, now, onGrade);
+  const dueCount = dueKeys(rep, cards, now(), scheduler).length;
   const orientation = rep.side === 'w' ? 'white' : 'black';
 
   const squareStyles: Record<string, CSSProperties> = {};
@@ -58,9 +60,9 @@ export function DrillView({ rep, cards, scheduler, onGrade }: Props) {
               <p>
                 {dueCount > 0
                   ? `${dueCount} position${dueCount === 1 ? '' : 's'} due. The opponent's replies play automatically; you play the repertoire move.`
-                  : 'Nothing is due right now. You can still run a round to review.'}
+                  : 'All caught up — nothing is due right now.'}
               </p>
-              <button type="button" className="btn primary" onClick={d.start}>
+              <button type="button" className="btn primary" disabled={dueCount === 0} onClick={d.start}>
                 Start drilling
               </button>
             </>

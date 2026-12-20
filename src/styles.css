@@ -74,7 +74,6 @@ button.chip:hover { background: #45372b; }
 .chip.opponent { background: #31271f; }
 .chip.auto { background: transparent; border: 1px dashed var(--line); color: var(--mute); }
 .idea { padding: 12px 14px; background: rgba(242, 193, 78, 0.1); border-left: 3px solid var(--gold); border-radius: 6px; }
-.notes { margin: 0; padding-left: 18px; color: var(--mute); display: grid; gap: 4px; }
 .notes strong { color: var(--ink); }
 .prompt { font: 600 1.2rem Outfit, sans-serif; }
 
@@ -134,3 +133,9 @@ button.chip:hover { background: #45372b; }
 .tag.blunder { background: #e5534b; }
 input[type=range] { width: 100%; accent-color: var(--gold); }
 progress { width: 100%; accent-color: var(--ok); }
+
+.demo-clock { font-size: 0.85rem; color: var(--mute); }
+.demo-clock summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; }
+.demo-clock summary::-webkit-details-marker { display: none; }
+.demo-clock.shifted summary { color: var(--gold); border-color: var(--gold); }
+.demo-clock-body { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }

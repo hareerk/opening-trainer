@@ -41,6 +41,7 @@ export function useDrill(
   rep: Repertoire,
   cards: CardMap,
   scheduler: IScheduler,
+  now: () => number,
   onGrade: (key: PositionKey, grade: Grade, clean: boolean) => void,
 ) {
   const [phase, setPhase] = useState<DrillPhase>('idle');
@@ -57,6 +58,8 @@ export function useDrill(
   const visited = useRef<Set<PositionKey>>(new Set());
   const cardsRef = useRef(cards);
   cardsRef.current = cards;
+  const nowRef = useRef(now); // read at step time, so shifting the clock does not restart a round
+  nowRef.current = now;
 
   const reset = useCallback(() => {
     setPhase('idle');
@@ -81,7 +84,7 @@ export function useDrill(
   // Walk the line: auto-play opponent replies and known moves until the user is due, or the round ends.
   useEffect(() => {
     if (phase !== 'stepping') return;
-    const step = nextStep(rep, key, cardsRef.current, Date.now(), scheduler, visited.current);
+    const step = nextStep(rep, key, cardsRef.current, nowRef.current(), scheduler, visited.current);
     if (step.kind === 'end') {
       setPhase('done');
       return;

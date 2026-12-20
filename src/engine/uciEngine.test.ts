@@ -238,6 +238,42 @@ describe('worker failure', () => {
   });
 });
 
+describe('worker dies while idle', () => {
+  it('terminates it and transparently boots a fresh worker on the next search', async () => {
+    const transports: FakeUciTransport[] = [];
+    const factory = vi.fn(() => {
+      const t = new FakeUciTransport();
+      transports.push(t);
+      return t;
+    });
+    const engine = new UciEngine(factory);
+    await engine.getBestMove(START_FEN, { movetimeMs: 10, elo: 1500 });
+    const [first] = transports;
+    expect(first.sent.some((l) => l.includes('UCI_Elo'))).toBe(true);
+
+    first.crash('worker died');
+    expect(first.terminated).toBe(true);
+
+    const move = await engine.getBestMove(START_FEN, { movetimeMs: 10, elo: 1500 });
+    expect(move.bestMove).not.toBeNull();
+    expect(factory).toHaveBeenCalledTimes(2);
+    const second = transports[1];
+    expect(second.sent).toContain('uci');
+    expect(second.sent.some((l) => l.includes('UCI_Elo'))).toBe(true); // strength is configured again
+  });
+
+  it('fails a search queued behind the crash at once instead of timing out', async () => {
+    const { engine, transport } = make({ holdSearches: true });
+    const running = engine.getBestMove(START_FEN, { movetimeMs: 10_000 }).catch((e: Error) => e);
+    await flush();
+    const queued = engine.getBestMove(START_FEN, { movetimeMs: 10_000 }).catch((e: Error) => e);
+    await flush();
+    transport.crash('out of memory');
+    expect(((await running) as Error).message).toContain('out of memory');
+    expect(((await queued) as Error).message).toContain('stopped');
+  });
+});
+
 describe('dispose', () => {
   it('quits, terminates the transport and is idempotent', async () => {
     const { engine, transport } = make();

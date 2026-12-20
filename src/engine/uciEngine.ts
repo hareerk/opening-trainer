@@ -59,6 +59,7 @@ export class UciEngine implements ChessEngine {
     let started = false;
     const task = this.enqueue(async () => {
       if (signal?.aborted) throw new EngineAbortError();
+      if (!this.transport) throw new Error('The chess engine stopped; try again.');
       started = true;
       return this.search(fen, options);
     });
@@ -118,11 +119,21 @@ export class UciEngine implements ChessEngine {
     this.transport?.send(line);
   }
 
+  /** A dead worker must not linger: drop it so the next request boots a fresh one. */
+  private onWorkerError(transport: UciTransport, message: string): void {
+    if (this.transport !== transport) return; // a worker we already replaced
+    this.transport = null;
+    this.initPromise = null;
+    this.limitedElo = undefined;
+    transport.terminate();
+    this.rejectActive?.(new Error(`The chess engine failed: ${message}`));
+  }
+
   private async boot(): Promise<void> {
     const transport = this.createTransport();
     this.transport = transport;
     transport.onLine((line) => this.waiter?.(line));
-    transport.onError?.((message) => this.rejectActive?.(new Error(`The chess engine failed: ${message}`)));
+    transport.onError?.((message) => this.onWorkerError(transport, message));
     const timeoutMs = this.config.initTimeoutMs ?? 30_000;
 
     try {

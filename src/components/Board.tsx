@@ -18,6 +18,12 @@ const SELECTED: CSSProperties = { boxShadow: 'inset 0 0 0 4px rgba(242, 193, 78,
 
 export function Board({ position, orientation, onMove, squareStyles = {}, arrows = [] }: BoardProps) {
   const [selected, setSelected] = useState<string | null>(null);
+  const [seen, setSeen] = useState(position);
+  if (seen !== position) {
+    // The board changed under us (opponent reply, navigation, reset): drop the click-to-move highlight.
+    setSeen(position);
+    setSelected(null);
+  }
   const styles = selected ? { ...squareStyles, [selected]: { ...squareStyles[selected], ...SELECTED } } : squareStyles;
 
   const options: ChessboardOptions = {

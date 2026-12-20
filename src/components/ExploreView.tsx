@@ -11,11 +11,13 @@ interface Props {
   rep: Repertoire;
   cards: CardMap;
   scheduler: IScheduler;
+  /** The app's clock (the Demo Clock can shift it). */
+  now: () => number;
   /** Start a sparring game from the position now on the board. */
   onSpar: (path: readonly RepertoireNode[]) => void;
 }
 
-export function ExploreView({ rep, cards, scheduler, onSpar }: Props) {
+export function ExploreView({ rep, cards, scheduler, now, onSpar }: Props) {
   const [path, setPath] = useState<RepertoireNode[]>([]);
   const [flipped, setFlipped] = useState(false);
 
@@ -24,7 +26,7 @@ export function ExploreView({ rep, cards, scheduler, onSpar }: Props) {
     setFlipped(false);
   }, [rep]);
 
-  const rows = useMemo(() => buildOutline(rep, cards, scheduler, Date.now()), [rep, cards, scheduler]);
+  const rows = useMemo(() => buildOutline(rep, cards, scheduler, now()), [rep, cards, scheduler, now]);
   const selectedId = path.length === 0 ? null : path.map((n) => n.uci).join(' ');
   const last = path[path.length - 1];
   const key = last ? last.nextFen : rep.startFen;

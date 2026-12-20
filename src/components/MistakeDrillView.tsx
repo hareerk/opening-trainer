@@ -12,6 +12,8 @@ interface Props {
   deck: MistakeDeck;
   cards: CardMap;
   scheduler: IScheduler;
+  /** The app's clock (the Demo Clock can shift it). */
+  now: () => number;
   /** Drill only these positions (this game's mistakes); null drills everything that is due. */
   only: ReadonlySet<PositionKey> | null;
   onGrade: (key: PositionKey, grade: Grade) => void;
@@ -33,9 +35,9 @@ const GREEN: CSSProperties = { background: 'rgba(76, 183, 130, 0.75)' };
 const RED: CSSProperties = { background: 'rgba(229, 83, 75, 0.8)' };
 const HINT: CSSProperties = { boxShadow: 'inset 0 0 0 5px rgba(242, 193, 78, 0.95)' };
 
-export function MistakeDrillView({ deck, cards, scheduler, only, onGrade, onRemove, onExit }: Props) {
+export function MistakeDrillView({ deck, cards, scheduler, now, only, onGrade, onRemove, onExit }: Props) {
   // The queue is fixed when the drill opens, so grading a card does not reshuffle the one on screen.
-  const queue = useMemo<MistakeItem[]>(() => dueMistakes(deck, cards, Date.now(), scheduler, only ?? undefined), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const queue = useMemo<MistakeItem[]>(() => dueMistakes(deck, cards, now(), scheduler, only ?? undefined), []); // eslint-disable-line react-hooks/exhaustive-deps
   const [index, setIndex] = useState(0);
   const [attempt, setAttempt] = useState<Attempt>(FRESH);
   const [clean, setClean] = useState(0);

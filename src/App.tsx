@@ -3,9 +3,11 @@ import { Dashboard } from './components/Dashboard';
 import { DrillView } from './components/DrillView';
 import { ExploreView } from './components/ExploreView';
 import { RepertoirePicker } from './components/RepertoirePicker';
+import { DemoClock } from './components/DemoClock';
 import { fsrsScheduler } from './domain/fsrs';
 import { addToDeck, removeFromDeck } from './domain/mistakes';
 import type { MistakeItem } from './domain/mistakes';
+import { DAY_MS } from './domain/scheduler';
 import { userPositions } from './domain/repertoire';
 import type { CardMap, Grade, PgnSource, PositionKey, RepertoireNode } from './domain/types';
 import { useRepertoires } from './hooks/useRepertoires';
@@ -35,7 +37,11 @@ export function App() {
   const [state, setState] = useStore();
   const entries = useRepertoires(state.customRepertoires);
   const [tab, setTab] = useState<TabId>(tabFromHash);
-  const [sparPath, setSparPath] = useState<readonly RepertoireNode[] | null>(null);
+  // A line chosen in Explore, tied to its repertoire so it can never pre-select a line in another one.
+  const [spar, setSpar] = useState<{ repId: string; path: readonly RepertoireNode[] } | null>(null);
+  const [offsetDays, setOffsetDays] = useState(0);
+  /** The app's clock. Its identity changes only when the Demo Clock moves, so it doubles as a memo dependency. */
+  const now = useCallback(() => Date.now() + offsetDays * DAY_MS, [offsetDays]);
 
   useEffect(() => {
     const onHash = () => setTab(tabFromHash());
@@ -46,18 +52,24 @@ export function App() {
   const selected = entries.find((e) => e.rep.id === state.selectedId) ?? entries[0];
   const rep = selected.rep;
 
-  const select = useCallback((id: string) => setState((s) => ({ ...s, selectedId: id })), [setState]);
+  const select = useCallback(
+    (id: string) => {
+      setSpar(null);
+      setState((s) => ({ ...s, selectedId: id }));
+    },
+    [setState],
+  );
 
   const onGrade = useCallback(
     (key: PositionKey, grade: Grade, clean: boolean) => {
-      const now = Date.now();
+      const at = now();
       setState((s) => ({
         ...s,
-        cards: { ...s.cards, [key]: scheduler.review(s.cards[key] ?? scheduler.newCard(key, now), grade, now) },
-        attempts: [...s.attempts, { at: now, positionKey: key, firstTry: clean }],
+        cards: { ...s.cards, [key]: scheduler.review(s.cards[key] ?? scheduler.newCard(key, at), grade, at) },
+        attempts: [...s.attempts, { at, positionKey: key, firstTry: clean }],
       }));
     },
-    [setState],
+    [setState, now],
   );
 
   const onSaveMistakes = useCallback(
@@ -67,13 +79,13 @@ export function App() {
 
   const onGradeMistake = useCallback(
     (key: PositionKey, grade: Grade) => {
-      const now = Date.now();
+      const at = now();
       setState((s) => ({
         ...s,
-        mistakeCards: { ...s.mistakeCards, [key]: scheduler.review(s.mistakeCards[key] ?? scheduler.newCard(key, now), grade, now) },
+        mistakeCards: { ...s.mistakeCards, [key]: scheduler.review(s.mistakeCards[key] ?? scheduler.newCard(key, at), grade, at) },
       }));
     },
-    [setState],
+    [setState, now],
   );
 
   const onRemoveMistake = useCallback(
@@ -86,10 +98,13 @@ export function App() {
     [setState],
   );
 
-  const onSpar = useCallback((path: readonly RepertoireNode[]) => {
-    setSparPath(path);
-    window.location.hash = '#sparring';
-  }, []);
+  const onSpar = useCallback(
+    (path: readonly RepertoireNode[]) => {
+      setSpar({ repId: rep.id, path });
+      window.location.hash = '#sparring';
+    },
+    [rep.id],
+  );
 
   const onImport = useCallback(
     (source: PgnSource) =>
@@ -119,9 +134,9 @@ export function App() {
   const view = useMemo(() => {
     switch (tab) {
       case 'explore':
-        return <ExploreView rep={rep} cards={state.cards} scheduler={scheduler} onSpar={onSpar} />;
+        return <ExploreView rep={rep} cards={state.cards} scheduler={scheduler} now={now} onSpar={onSpar} />;
       case 'drill':
-        return <DrillView rep={rep} cards={state.cards} scheduler={scheduler} onGrade={onGrade} />;
+        return <DrillView rep={rep} cards={state.cards} scheduler={scheduler} now={now} onGrade={onGrade} />;
       case 'sparring':
         return (
           <Suspense fallback={<p className="mute">Loading sparring…</p>}>
@@ -130,7 +145,8 @@ export function App() {
               rep={rep}
               cards={state.cards}
               scheduler={scheduler}
-              initialPath={sparPath}
+              now={now}
+              initialPath={spar?.repId === rep.id ? spar.path : null}
               deck={state.mistakes}
               mistakeCards={state.mistakeCards}
               onSaveMistakes={onSaveMistakes}
@@ -140,7 +156,7 @@ export function App() {
           </Suspense>
         );
       case 'progress':
-        return <Dashboard rep={rep} cards={state.cards} scheduler={scheduler} attempts={state.attempts} onReset={onReset} />;
+        return <Dashboard rep={rep} cards={state.cards} scheduler={scheduler} now={now} attempts={state.attempts} onReset={onReset} />;
       default:
         return (
           <RepertoirePicker
@@ -148,13 +164,14 @@ export function App() {
             selectedId={rep.id}
             cards={state.cards}
             scheduler={scheduler}
+            now={now}
             onSelect={select}
             onImport={onImport}
             onRemove={onRemove}
           />
         );
     }
-  }, [tab, rep, entries, state.cards, state.attempts, state.mistakes, state.mistakeCards, sparPath, onGrade, onReset, select, onImport, onRemove, onSpar, onSaveMistakes, onGradeMistake, onRemoveMistake]);
+  }, [tab, rep, entries, state.cards, state.attempts, state.mistakes, state.mistakeCards, spar, now, onGrade, onReset, select, onImport, onRemove, onSpar, onSaveMistakes, onGradeMistake, onRemoveMistake]);
 
   return (
     <div className="app">
@@ -167,11 +184,16 @@ export function App() {
         </div>
         <nav className="tabs" aria-label="Sections">
           {TABS.map((t) => (
-            <a key={t.id} href={`#${t.id}`} className={t.id === tab ? 'tab on' : 'tab'} aria-current={t.id === tab ? 'page' : undefined}>
+            <a
+              key={t.id}
+              href={`#${t.id}`}
+              onClick={() => t.id === 'sparring' && setSpar(null)}
+              className={t.id === tab ? 'tab on' : 'tab'} aria-current={t.id === tab ? 'page' : undefined}>
               {t.label}
             </a>
           ))}
         </nav>
+        <DemoClock offsetDays={offsetDays} onShift={(d) => setOffsetDays((o) => o + d)} onReset={() => setOffsetDays(0)} />
       </header>
       <main>{view}</main>
     </div>

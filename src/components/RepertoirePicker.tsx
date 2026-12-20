@@ -14,6 +14,8 @@ interface Props {
   selectedId: string;
   cards: CardMap;
   scheduler: IScheduler;
+  /** The app's clock (the Demo Clock can shift it). */
+  now: () => number;
   onSelect: (id: string) => void;
   onImport: (source: PgnSource) => void;
   onRemove: (id: string) => void;
@@ -29,7 +31,7 @@ function describeError(e: PgnError): string {
   return `${e.message}${where}`;
 }
 
-export function RepertoirePicker({ entries, selectedId, cards, scheduler, onSelect, onImport, onRemove }: Props) {
+export function RepertoirePicker({ entries, selectedId, cards, scheduler, now, onSelect, onImport, onRemove }: Props) {
   const [name, setName] = useState('');
   const [pgn, setPgn] = useState('');
   const [side, setSide] = useState<Side>('w');
@@ -87,13 +89,13 @@ export function RepertoirePicker({ entries, selectedId, cards, scheduler, onSele
     setError(null);
   };
 
-  const now = Date.now();
+  const at = now();
   return (
     <div className="stack-lg">
       <ul className="cards" aria-label="Repertoires">
         {entries.map(({ rep, builtin }) => {
           const total = userPositions(rep).length;
-          const due = dueKeys(rep, cards, now, scheduler).length;
+          const due = dueKeys(rep, cards, at, scheduler).length;
           const active = rep.id === selectedId;
           return (
             <li key={rep.id} className={active ? 'card active' : 'card'}>
